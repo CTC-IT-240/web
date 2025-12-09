@@ -1,0 +1,1985 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <title>แพลตฟอร์มข้อมูลโรงพยาบาล</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- ฟอนต์ไทย -->
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- SheetJS (XLSX) สำหรับอ่าน Excel -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      /* ธีมสีหลัก: ดำ น้ำเงิน เขียว ฟ้า ขาว */
+      --bg: #020617;
+      --topbar-bg: #020617;
+      --topbar-line: #22c55e;
+      --sidebar-bg: #020617;
+      --sidebar-accent: #38bdf8;
+      --sidebar-accent-soft: rgba(56,189,248,0.18);
+      --center-bg: #020617;
+      --card-bg: #020617;
+      --card-elevated: #020617;
+      --text-main: #e5f4ff;
+      --text-muted: #9ca3af;
+      --border-soft: #1f2937;
+      --danger: #fb7185;
+      --success: #4ade80;
+      --warning: #facc15;
+      --info: #38bdf8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Sarabun", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text-main);
+    }
+
+    /* TOP STRIP */
+    .top-strip {
+      width: 100%;
+      height: 52px;
+      background: linear-gradient(90deg, #020617, #0f766e, #1d4ed8);
+      border-bottom: 1px solid #000;
+      position: relative;
+    }
+    .top-strip::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0; right: 0;
+      height: 4px;
+      background: var(--topbar-line);
+    }
+
+    .layout {
+      display: flex;
+      min-height: calc(100vh - 52px);
+    }
+
+    /* SIDEBAR */
+    .sidebar {
+      width: 260px;
+      background:
+        radial-gradient(circle at top, rgba(56,189,248,0.18), transparent 40%),
+        var(--sidebar-bg);
+      color: #e5e7eb;
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 52px;
+      height: calc(100vh - 52px);
+      padding-top: 16px;
+      border-right: 1px solid #020617;
+    }
+    .sidebar-header {
+      padding: 0 20px 16px;
+      border-bottom: 1px solid rgba(148,163,184,0.25);
+    }
+    .sidebar-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #e5e7eb;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sidebar-title span.logo-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 30% 20%, #e0f2fe, #22c55e);
+      box-shadow: 0 0 10px rgba(34,197,94,0.9);
+    }
+    .sidebar-subtitle {
+      font-size: 12px;
+      color: #9ca3af;
+    }
+    .platform-name {
+      margin-top: 10px;
+      padding: 8px 10px;
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid rgba(148,163,184,0.6);
+      background: rgba(15,23,42,0.9);
+      color: #e5e7eb;
+      font-size: 12px;
+    }
+
+    .nav {
+      padding: 8px 10px 20px;
+      flex: 1;
+      overflow-y: auto;
+    }
+    .nav-section-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #7dd3fc;
+      padding: 12px 10px 4px;
+    }
+    .nav-btn {
+      width: 100%;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #e5e7eb;
+      padding: 9px 10px;
+      margin: 3px 0;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      text-align: left;
+      transition:
+        background 0.15s,
+        transform 0.05s,
+        box-shadow 0.15s,
+        border-color 0.15s;
+    }
+    .nav-btn span.icon { font-size: 16px; }
+    .nav-btn.active,
+    .nav-btn:hover {
+      background: var(--sidebar-accent-soft);
+      border-color: var(--sidebar-accent);
+      box-shadow: 0 0 12px rgba(56,189,248,0.55);
+      transform: translateY(-1px);
+    }
+
+    .sidebar-footer {
+      padding: 10px 16px 16px;
+      border-top: 1px solid rgba(148,163,184,0.25);
+      font-size: 11px;
+      color: #9ca3af;
+    }
+
+    /* MAIN */
+    .main {
+      flex: 1;
+      padding: 24px 40px 40px;
+      max-width: calc(100vw - 260px);
+      margin: 0 auto;
+      background:
+        radial-gradient(circle at top left, rgba(56,189,248,0.18), transparent 55%),
+        radial-gradient(circle at bottom right, rgba(34,197,94,0.15), transparent 60%),
+        var(--center-bg);
+      color: var(--text-main);
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .topbar-title {
+      font-size: 22px;
+      font-weight: 700;
+      color: #e5f4ff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .topbar-chip {
+      font-size: 11px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.4);
+      color: #bfdbfe;
+      background: rgba(15,23,42,0.9);
+    }
+    .topbar-subtitle {
+      font-size: 13px;
+      color: #9ca3af;
+    }
+    .topbar-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      border-radius: 999px;
+      border: 1px solid var(--border-soft);
+      padding: 7px 14px;
+      font-size: 13px;
+      background: #020617;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition:
+        background 0.15s,
+        box-shadow 0.15s,
+        transform 0.05s,
+        border-color 0.15s;
+      color: #e5e7eb;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #22c55e, #38bdf8);
+      color: #f9fafb;
+      border-color: transparent;
+      box-shadow: 0 8px 20px rgba(56,189,248,0.45);
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #16a34a, #0ea5e9);
+    }
+    .btn:hover {
+      background: #020617;
+      border-color: #38bdf8;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(15,23,42,0.6);
+    }
+
+    .upload-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(148,163,184,0.35);
+      background: rgba(15,23,42,0.9);
+      font-size: 11px;
+      color: #cbd5f5;
+      max-width: 560px;
+    }
+    .upload-pill strong { color: #e5f4ff; }
+
+    .month-filter {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.35);
+      background: rgba(15,23,42,0.9);
+    }
+    .month-filter label {
+      font-size: 11px;
+      color: #bfdbfe;
+    }
+    .month-filter input[type="month"]{
+      background: transparent;
+      color: #e5e7eb;
+      border: 1px solid #1f2937;
+      border-radius: 8px;
+      padding: 2px 6px;
+      font-size: 11px;
+      outline: none;
+    }
+    .month-filter .mini-btn {
+      border-radius: 999px;
+      border: 1px solid #1f2937;
+      padding: 3px 8px;
+      font-size: 10px;
+      background: rgba(2,6,23,0.9);
+      color: #e5e7eb;
+      cursor: pointer;
+    }
+
+    /* HEADER CIRCLE + PLATFORM CARD */
+    .center-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 16px 0 24px;
+    }
+    .center-circle {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 20%, #e0f2fe, #22c55e);
+      border: 4px solid #020617;
+      box-shadow: 0 0 22px rgba(56,189,248,0.6);
+      margin-bottom: 18px;
+      position: relative;
+      overflow: hidden;
+    }
+    .center-circle::after {
+      content: "🏥";
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+    }
+    .platform-card {
+      background: rgba(15,23,42,0.95);
+      padding: 14px 20px;
+      border-radius: 14px;
+      width: min(640px,70%);
+      min-width: 320px;
+      text-align: center;
+      box-shadow: 0 0 0 1px #1e293b, 0 12px 26px rgba(15,23,42,0.9);
+      color: #e5e7eb;
+    }
+    .platform-title-text { font-size: 16px; margin-bottom: 6px; }
+    .platform-dots {
+      border-bottom: 1px dotted #e5e7eb;
+      padding-bottom: 2px;
+      margin-bottom: 4px;
+    }
+    .platform-subtitle { font-size: 14px; color: #bfdbfe; }
+
+    /* GRID / CARDS */
+    .grid { display: grid; gap: 16px; }
+    .grid-4 { grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); }
+    .grid-3 { grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); }
+    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(280px,1fr)); }
+
+    .overview-row {
+      width: 100%;
+      max-width: 980px;
+      margin: 0 auto 20px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: 18px;
+      border: 1px solid var(--border-soft);
+      padding: 14px 16px;
+      box-shadow: 0 10px 24px rgba(15,23,42,0.7);
+      color: #e5e7eb;
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: -40%;
+      background: radial-gradient(circle at top right, rgba(56,189,248,0.10), transparent 65%);
+      opacity: 1;
+      pointer-events: none;
+    }
+
+    .kpi-card {
+      position: relative;
+      overflow: hidden;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .kpi-card-icon {
+      position: absolute;
+      right: 10px;
+      bottom: 8px;
+      font-size: 28px;
+      opacity: 0.18;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: #9ca3af;
+    }
+    .kpi-value-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 700;
+    }
+    .kpi-unit {
+      font-size: 11px;
+      color: #bfdbfe;
+    }
+    .kpi-chip {
+      margin-top: 4px;
+      align-self: flex-start;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(56,189,248,0.5);
+      color: #7dd3fc;
+      background: rgba(15,23,42,0.8);
+    }
+
+    .kpi-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at top right, rgba(56,189,248,0.25), transparent 60%);
+      opacity: 0.6;
+      pointer-events: none;
+    }
+
+    .card-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      position: relative;
+      z-index: 1;
+    }
+    .card-title { font-size: 14px; font-weight: 600; display:flex; align-items:center; gap:6px; }
+    .card-title-emoji { font-size: 16px; }
+    .card-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(37,99,235,0.18);
+      color: #bfdbfe;
+      border: 1px solid rgba(96,165,250,0.6);
+      white-space: nowrap;
+    }
+
+    .mini-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px,1fr));
+      gap: 10px;
+      position: relative;
+      z-index: 1;
+    }
+    .mini-kpi {
+      background: rgba(15,23,42,0.95);
+      border-radius: 12px;
+      border: 1px solid #1f2937;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+    .mini-kpi-label {
+      color: #9ca3af;
+      margin-bottom: 2px;
+    }
+    .mini-kpi-value {
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    /* ทำให้ Dashboard ขนาดกำลังดีในส่วนไฟล์ Excel */
+    .section-datafile .card {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    .section-datafile .mini-kpi-grid {
+      grid-template-columns: repeat(auto-fit, minmax(190px,1fr));
+      gap: 8px;
+    }
+    .section-datafile .mini-kpi {
+      padding: 6px 8px;
+      font-size: 11px;
+    }
+    .section-datafile .mini-kpi-value {
+      font-size: 13px;
+    }
+
+    /* TABLE */
+    .table-wrapper {
+      border-radius: 16px;
+      border: 1px solid var(--border-soft);
+      background: rgba(15,23,42,0.98);
+      box-shadow: 0 10px 24px rgba(15,23,42,0.8);
+      max-height: 380px;
+      overflow: auto;
+      position: relative;
+      z-index: 1;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 13px;
+      color: #e5e7eb;
+      min-width: 640px;
+    }
+    thead { background: #020617; }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #1f2937;
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      font-weight: 600;
+      color: #9ca3af;
+      font-size: 12px;
+      position: sticky;
+      top: 0;
+      background: #020617;
+      z-index: 2;
+    }
+    tbody tr:nth-child(odd) {
+      background: rgba(15,23,42,0.9);
+    }
+    tbody tr:hover { background: #020617; }
+
+    .table-hint {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-top: 6px;
+      text-align: right;
+    }
+
+    /* SECTION */
+    .section { display: none; animation: fadeIn 0.18s ease-out; }
+    .section.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .section-header-wrap {
+      text-align: center;
+      margin-bottom: 8px;
+    }
+    .section-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: #e5e7eb;
+    }
+    .section-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.4);
+      font-size: 11px;
+      color: #bfdbfe;
+      background: rgba(15,23,42,0.9);
+      margin-bottom: 8px;
+    }
+
+    /* SUBTABS */
+    .subtabs {
+      display: flex;
+      gap: 8px;
+      margin: 10px 0 14px;
+      flex-wrap: wrap;
+    }
+    .subtab-btn {
+      border-radius: 999px;
+      border: 1px solid #1f2937;
+      padding: 6px 14px;
+      font-size: 13px;
+      background: rgba(15,23,42,0.9);
+      color: #e5e7eb;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .subtab-btn.active {
+      border-color: #38bdf8;
+      background: radial-gradient(circle at top left, rgba(56,189,248,0.25), transparent 60%);
+      box-shadow: 0 0 12px rgba(56,189,248,0.45);
+    }
+
+    .subview { display: none; }
+    .subview.active { display: block; }
+
+    .file-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.4);
+      font-size: 12px;
+      background: rgba(15,23,42,0.9);
+      color: #e5e7eb;
+      margin-bottom: 8px;
+    }
+
+    .text-block {
+      font-size: 13px;
+      color: #cbd5f5;
+      line-height: 1.8;
+      position: relative;
+      z-index: 1;
+    }
+    .text-block ul,
+    .text-block ol {
+      margin: 6px 0 4px;
+      padding-left: 20px;
+    }
+
+    .chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+    .chip {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.4);
+      background: rgba(15,23,42,0.9);
+      color: #bfdbfe;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* PRINT (แก้ให้ตัวหนังสือเป็นสีดำจริงทุกส่วน) */
+    @media print {
+      * {
+        color: #000 !important;
+        text-shadow: none !important;
+        box-shadow: none !important;
+      }
+      body { background: #ffffff !important; }
+      .top-strip,
+      .sidebar,
+      .topbar-actions,
+      #uploadArea { display: none !important; }
+
+      .main {
+        max-width: 100% !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+      }
+      .card,
+      .table-wrapper {
+        background: #ffffff !important;
+        border-color: #d1d5db !important;
+      }
+      thead, th {
+        background: #f3f4f6 !important;
+      }
+      tbody tr:nth-child(odd) {
+        background: #ffffff !important;
+      }
+      @page { margin: 2.54cm; }
+    }
+
+    /* RESPONSIVE */
+    @media (max-width: 960px) {
+      .sidebar { display: none; }
+      .main { max-width: 100vw; padding: 14px 12px 20px; }
+      .topbar-title { font-size: 18px; }
+      .platform-card { width: 90%; min-width: auto; }
+      .overview-row { width: 100%; }
+      .topbar { align-items: flex-start; }
+    }
+  </style>
+</head>
+
+<body>
+<div class="top-strip"></div>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-title">
+        <span class="logo-dot"></span>
+        แพลตฟอร์มโรงพยาบาล
+      </div>
+      <div class="sidebar-subtitle">Hospital Data Dashboard</div>
+      <input class="platform-name"
+             value="แพลตฟอร์ม : ระบบสรุปข้อมูลโรงพยาบาลกลาง"
+             aria-label="ชื่อแพลตฟอร์ม" />
+    </div>
+
+    <nav class="nav">
+      <div class="nav-section-label">เมนูหลัก</div>
+      <button class="nav-btn active" data-target="overview">
+        <span class="icon">📊</span> ข้อมูลภาพรวม (Dashboard)
+      </button>
+      <button class="nav-btn" data-target="table">
+        <span class="icon">📋</span> ข้อมูลตารางรวม
+      </button>
+      <button class="nav-btn" data-target="charts">
+        <span class="icon">📈</span> กราฟสถิติจาก 4 ไฟล์
+      </button>
+
+      <div class="nav-section-label">ข้อมูลจากไฟล์ Excel</div>
+      <button class="nav-btn" data-target="cases">
+        <span class="icon">🦠</span> covid_cases_1_dirty.xlsx
+      </button>
+      <button class="nav-btn" data-target="hospitals">
+        <span class="icon">🏥</span> covid_hospitals_3_dirty.xlsx
+      </button>
+      <button class="nav-btn" data-target="vaccinations">
+        <span class="icon">💉</span> covid_vaccinations_2_dirty.xlsx
+      </button>
+      <button class="nav-btn" data-target="feedback">
+        <span class="icon">📨</span> covid_feedback_4_dirty.xlsx
+      </button>
+
+      <div class="nav-section-label">แพลตฟอร์ม & ข้อมูล</div>
+      <button class="nav-btn" data-target="platform">
+        <span class="icon">🏥</span> รายละเอียดแพลตฟอร์ม
+      </button>
+      <button class="nav-btn" data-target="dashboard-info">
+        <span class="icon">🧩</span> ข้อมูลแดชบอร์ด
+      </button>
+
+      <div class="nav-section-label">คู่มือ & ทีมงาน</div>
+      <button class="nav-btn" data-target="guide">
+        <span class="icon">📘</span> คู่มือการใช้งาน
+      </button>
+      <button class="nav-btn" data-target="team">
+        <span class="icon">👥</span> คณะผู้จัดทำ
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      ปุ่ม “ส่งออกไฟล์ PDF” อยู่ด้านบนขวาของหน้าจอ เมื่อกดจะสั่งพิมพ์/บันทึกเป็น PDF<br>
+      ระบบจะส่งออกเฉพาะ Section ที่กำลังเปิดอยู่ในขณะนั้น
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <!-- TOPBAR -->
+    <div class="topbar">
+      <div>
+        <div class="topbar-title">
+          แดชบอร์ดข้อมูลโรงพยาบาล
+          <span class="topbar-chip">Realtime View (Excel Driven)</span>
+        </div>
+        <div class="topbar-subtitle">
+          อัปโหลดไฟล์ Excel จริง 4 ไฟล์ แล้วระบบจะอัปเดตตาราง/กราฟ/ตัวชี้วัดทันที
+        </div>
+
+        <!-- Upload area -->
+        <div id="uploadArea" class="upload-pill" style="margin-top:10px;">
+          <strong>อัปโหลดไฟล์:</strong>
+          Cases / Hospitals / Vaccinations / Feedback (ภายในชุดนี้)
+          <input id="excelInput" type="file" accept=".xlsx" multiple
+                 style="margin-left:8px; font-size:11px;" />
+          <span id="uploadStatus" style="margin-left:6px;"></span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <!-- Global Month Filter -->
+        <span class="month-filter">
+          <label>กรองเดือน</label>
+          <input id="monthPicker" type="month" />
+          <button class="mini-btn" id="clearMonthBtn">ทั้งหมด</button>
+        </span>
+
+        <button class="btn" onclick="location.reload()">🔄 รีเฟรชหน้าเว็บ</button>
+        <button class="btn btn-primary" onclick="exportPDF()">📄 ส่งออกไฟล์ PDF</button>
+      </div>
+    </div>
+
+    <!-- OVERVIEW -->
+    <section id="section-overview" class="section active">
+      <div class="center-header">
+        <div class="center-circle"></div>
+        <div class="platform-card">
+          <div class="platform-title-text">
+            <span class="platform-dots">
+              แพลตฟอร์มสรุปข้อมูลโรงพยาบาลจาก 4 แหล่งข้อมูลหลัก
+            </span>
+          </div>
+          <div class="platform-subtitle">
+            รวมข้อมูลผู้ติดเชื้อ เหตุการณ์โรงพยาบาล วัคซีน และข้อร้องเรียน ไว้ในหน้าเดียว
+          </div>
+        </div>
+      </div>
+
+      <div class="section-header-wrap">
+        <div class="section-pill">📊 Overall Dashboard · ดึงตัวเลขจากทุกไฟล์</div>
+        <h2 class="section-title">ข้อมูลภาพรวม</h2>
+      </div>
+
+      <!-- KPI รวม -->
+      <div class="grid grid-4 overview-row">
+        <div class="card kpi-card">
+          <div class="kpi-label">จำนวนผู้ติดเชื้อสะสม (จาก Cases)</div>
+          <div class="kpi-value-row">
+            <div class="kpi-value" id="kpi-total-cases">-</div>
+            <div class="kpi-unit">ราย</div>
+          </div>
+          <div class="kpi-chip">ข้อมูลจากไฟล์ cases</div>
+          <div class="kpi-card-icon">🦠</div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label">จำนวนคนที่ถูกตรวจสะสม (จาก Cases)</div>
+          <div class="kpi-value-row">
+            <div class="kpi-value" id="kpi-total-tested">-</div>
+            <div class="kpi-unit">คน</div>
+          </div>
+          <div class="kpi-chip">ข้อมูลจากไฟล์ cases</div>
+          <div class="kpi-card-icon">🧪</div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label">จำนวนโดสวัคซีนที่ได้รับทั้งหมด</div>
+          <div class="kpi-value-row">
+            <div class="kpi-value" id="kpi-total-doses">-</div>
+            <div class="kpi-unit">โดส</div>
+          </div>
+          <div class="kpi-chip">ข้อมูลจากไฟล์ vaccinations</div>
+          <div class="kpi-card-icon">💉</div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label">จำนวนข้อร้องเรียนทั้งหมด</div>
+          <div class="kpi-value-row">
+            <div class="kpi-value" id="kpi-total-tickets">-</div>
+            <div class="kpi-unit">ทิกเก็ต</div>
+          </div>
+          <div class="kpi-chip">ข้อมูลจากไฟล์ feedback</div>
+          <div class="kpi-card-icon">📨</div>
+        </div>
+      </div>
+
+      <!-- กราฟสรุปบนหน้า Overview -->
+      <div class="grid grid-2 overview-row">
+        <div class="card">
+          <div class="card-title-row">
+            <div class="card-title">
+              <span class="card-title-emoji">📍</span>
+              Top 5 จังหวัดที่มีผู้ติดเชื้อสะสมสูงสุด (ราย)
+            </div>
+            <div class="card-badge">Cases</div>
+          </div>
+          <canvas id="chart-overview-top-cases" height="170"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title-row">
+            <div class="card-title">
+              <span class="card-title-emoji">💉</span>
+              Top 5 จังหวัดที่ได้รับวัคซีนมากที่สุด (โดส)
+            </div>
+            <div class="card-badge">Vaccinations</div>
+          </div>
+          <canvas id="chart-overview-top-vacc" height="170"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- TABLE SUMMARY -->
+    <section id="section-table" class="section">
+      <div class="section-header-wrap">
+        <div class="section-pill">📋 Provincial Summary Table</div>
+        <h2 class="section-title">ข้อมูลตารางรวมตามจังหวัด</h2>
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>จังหวัด</th>
+              <th>ผู้ติดเชื้อสะสม (ราย)</th>
+              <th>จำนวนคนที่ถูกตรวจสะสม (คน)</th>
+              <th>จำนวนโดสวัคซีนสะสม (โดส)</th>
+              <th>จำนวนข้อร้องเรียน (ทิกเก็ต)</th>
+              <th>หมายเหตุเด่น (จาก Cases)</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-summary">
+          </tbody>
+        </table>
+      </div>
+      <div class="overview-row">
+        <div class="table-hint">ตารางนี้จะเติมจากไฟล์จริงหลังอัปโหลด</div>
+      </div>
+
+      <!-- Mini Dashboard -->
+      <div style="max-width: 820px; margin: 16px auto 0;">
+        <div class="card">
+          <div class="card-title-row">
+            <div class="card-title">
+              <span class="card-title-emoji">🧩</span>
+              แดชบอร์ดสรุประดับจังหวัด (อัตโนมัติ)
+            </div>
+            <div class="card-badge">Mini Dashboard</div>
+          </div>
+          <div class="mini-kpi-grid">
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">จังหวัดที่มีผู้ติดเชื้อสะสมสูงสุด</div>
+              <div class="mini-kpi-value" id="mini-top-case">-</div>
+            </div>
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">จังหวัดที่ถูกตรวจหาเชื้อมากที่สุด</div>
+              <div class="mini-kpi-value" id="mini-top-test">-</div>
+            </div>
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">จังหวัดที่ได้รับวัคซีนมากที่สุด</div>
+              <div class="mini-kpi-value" id="mini-top-vacc">-</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHARTS -->
+    <section id="section-charts" class="section">
+      <div class="section-header-wrap">
+        <div class="section-pill">📈 Multi-Source Charts</div>
+        <h2 class="section-title">กราฟสถิติจากข้อมูลทั้ง 4 ไฟล์</h2>
+      </div>
+
+      <div class="chips-row">
+        <div class="chip">🦠 ผู้ติดเชื้อ · Top 5 จังหวัด</div>
+        <div class="chip">🧪 ตรวจหาเชื้อ · Top 5 จังหวัด</div>
+        <div class="chip">💉 วัคซีน · Top 5 จังหวัด</div>
+        <div class="chip">📨 ข้อร้องเรียน · Top 5 ประเภทปัญหา</div>
+      </div>
+
+      <div class="grid grid-2">
+        <div class="card">
+          <div class="card-title-row">
+            <div class="card-title"><span class="card-title-emoji">🦠</span>Top 5 จังหวัดที่มีผู้ติดเชื้อสะสมสูงสุด</div>
+            <div class="card-badge">หน่วย : ราย</div>
+          </div>
+          <canvas id="chart-top-cases" height="170"></canvas>
+        </div>
+
+        <div class="card">
+          <div class="card-title-row">
+            <div class="card-title"><span class="card-title-emoji">🧪</span>Top 5 จังหวัดที่มีจำนวนคนถูกตรวจมากที่สุด</div>
+            <div class="card-badge">หน่วย : คน</div>
+          </div>
+          <canvas id="chart-top-tested" height="170"></canvas>
+        </div>
+
+        <div class="card">
+          <div class="card-title-row">
+            <div class="card-title"><span class="card-title-emoji">💉</span>Top 5 จังหวัดที่ได้รับวัคซีนมากที่สุด</div>
+            <div class="card-badge">หน่วย : โดส</div>
+          </div>
+          <canvas id="chart-top-vacc" height="170"></canvas>
+        </div>
+
+        <div class="card">
+          <div class="card-title-row">
+            <div class="card-title"><span class="card-title-emoji">📨</span>Top 5 ประเภทปัญหาที่ถูกแจ้งมากที่สุด</div>
+            <div class="card-badge">หน่วย : ทิกเก็ต</div>
+          </div>
+          <canvas id="chart-top-feedback-types" height="170"></canvas>
+        </div>
+      </div>
+
+      <div style="max-width: 880px; margin: 18px auto 0;">
+        <div class="card">
+          <div class="card-title-row">
+            <div class="card-title"><span class="card-title-emoji">💡</span>หมายเหตุการวิเคราะห์ (อัตโนมัติ)</div>
+            <div class="card-badge">Insight</div>
+          </div>
+          <div class="text-block">
+            <ul id="insight-list">
+              <li>อัปโหลดไฟล์เพื่อให้ระบบสร้าง Insight อัตโนมัติ</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CASES FILE -->
+    <section id="section-cases" class="section section-datafile">
+      <div class="section-header-wrap">
+        <div class="section-pill">🦠 Cases File</div>
+        <h2 class="section-title">ข้อมูลจากไฟล์ covid_cases_1_dirty.xlsx</h2>
+      </div>
+
+      <div class="file-pill">🦠 ไฟล์ผู้ติดเชื้อ (Cases)</div>
+
+      <div class="subtabs">
+        <button class="subtab-btn active" data-target="table">📋 ดูข้อมูลตาราง</button>
+        <button class="subtab-btn" data-target="dash">📊 ข้อมูลแดชบอร์ด</button>
+      </div>
+
+      <div class="subview subview-table active">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>ไอดีบันทึก</th>
+                <th>จังหวัด</th>
+                <th>ผู้ติดเชื้อรายใหม่</th>
+                <th>จำนวนคนที่ถูกตรวจ</th>
+                <th>จำนวนผู้เสียชีวิต</th>
+                <th>หมายเหตุ</th>
+                <th>วันที่</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-cases"></tbody>
+          </table>
+        </div>
+        <div class="table-hint">กรองเดือนจะมีผลกับตารางนี้</div>
+      </div>
+
+      <div class="subview subview-dash">
+        <div class="card">
+          <div class="card-title-row">
+            <div class="card-title"><span class="card-title-emoji">📊</span>แดชบอร์ดไฟล์ผู้ติดเชื้อ (Cases)</div>
+            <div class="card-badge">หน่วย : ราย / คน</div>
+          </div>
+          <div class="mini-kpi-grid" style="margin-bottom: 12px;">
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">จำนวนผู้ติดเชื้อสะสมจากไฟล์นี้</div>
+              <div class="mini-kpi-value" id="cases-total-cases">-</div>
+            </div>
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">จำนวนคนที่ถูกตรวจสะสม</div>
+              <div class="mini-kpi-value" id="cases-total-tested">-</div>
+            </div>
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">จำนวนผู้เสียชีวิตรวม</div>
+              <div class="mini-kpi-value" id="cases-total-deaths">-</div>
+            </div>
+          </div>
+          <canvas id="chart-cases-top-prov" height="170"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOSPITALS FILE -->
+    <section id="section-hospitals" class="section section-datafile">
+      <div class="section-header-wrap">
+        <div class="section-pill">🏥 Hospitals File</div>
+        <h2 class="section-title">ข้อมูลจากไฟล์ covid_hospitals_3_dirty.xlsx</h2>
+      </div>
+
+      <div class="file-pill">🏥 ไฟล์เหตุการณ์โรงพยาบาล (Hospitals)</div>
+
+      <div class="subtabs">
+        <button class="subtab-btn active" data-target="table">📋 ดูข้อมูลตาราง</button>
+        <button class="subtab-btn" data-target="dash">📊 ข้อมูลแดชบอร์ด</button>
+      </div>
+
+      <div class="subview subview-table active">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>รหัสผู้ป่วย</th>
+                <th>จังหวัด</th>
+                <th>วันที่</th>
+                <th>เวลา</th>
+                <th>จำนวนเตียง</th>
+                <th>เหตุการณ์</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-hospitals"></tbody>
+          </table>
+        </div>
+        <div class="table-hint">กรองเดือนจะมีผลกับตารางนี้</div>
+      </div>
+
+      <div class="subview subview-dash">
+        <div class="card">
+          <div class="card-title-row">
+            <div class="card-title"><span class="card-title-emoji">📊</span>แดชบอร์ดไฟล์เหตุการณ์โรงพยาบาล</div>
+            <div class="card-badge">หน่วย : ครั้ง</div>
+          </div>
+          <div class="mini-kpi-grid" style="margin-bottom: 12px;">
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">จำนวนเหตุการณ์ทั้งหมด</div>
+              <div class="mini-kpi-value" id="hosp-total-events">-</div>
+            </div>
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">จังหวัดที่มีเหตุการณ์บันทึกบ่อย</div>
+              <div class="mini-kpi-value" id="hosp-top-province">-</div>
+            </div>
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">เหตุการณ์ที่พบบ่อย</div>
+              <div class="mini-kpi-value" id="hosp-top-event">-</div>
+            </div>
+          </div>
+          <canvas id="chart-hosp-events" height="170"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- VACCINATIONS FILE -->
+    <section id="section-vaccinations" class="section section-datafile">
+      <div class="section-header-wrap">
+        <div class="section-pill">💉 Vaccinations File</div>
+        <h2 class="section-title">ข้อมูลจากไฟล์ covid_vaccinations_2_dirty.xlsx</h2>
+      </div>
+
+      <div class="file-pill">💉 ไฟล์วัคซีน (Vaccinations)</div>
+
+      <div class="subtabs">
+        <button class="subtab-btn active" data-target="table">📋 ดูข้อมูลตาราง</button>
+        <button class="subtab-btn" data-target="dash">📊 ข้อมูลแดชบอร์ด</button>
+      </div>
+
+      <div class="subview subview-table active">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>รหัสวัคซีน</th>
+                <th>จังหวัด</th>
+                <th>วันที่ (Custom)</th>
+                <th>กลุ่มช่วงอายุ</th>
+                <th>จำนวนโดสที่ได้รับ</th>
+                <th>เปอร์เซ็นต์ความครอบคลุม</th>
+                <th>ชนิดวัคซีน</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-vaccinations"></tbody>
+          </table>
+        </div>
+        <div class="table-hint">กรองเดือนจะมีผลกับตารางนี้</div>
+      </div>
+
+      <div class="subview subview-dash">
+        <div class="card">
+          <div class="card-title-row">
+            <div class="card-title"><span class="card-title-emoji">📊</span>แดชบอร์ดไฟล์วัคซีน (Vaccinations)</div>
+            <div class="card-badge">หน่วย : โดส</div>
+          </div>
+          <div class="mini-kpi-grid" style="margin-bottom: 12px;">
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">จำนวนโดสวัคซีนสะสมจากไฟล์นี้</div>
+              <div class="mini-kpi-value" id="vacc-total-doses">-</div>
+            </div>
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">จังหวัดที่ได้รับวัคซีนมากที่สุด</div>
+              <div class="mini-kpi-value" id="vacc-top-province">-</div>
+            </div>
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">ช่วงอายุที่พบบ่อย</div>
+              <div class="mini-kpi-value" id="vacc-top-age">-</div>
+            </div>
+          </div>
+          <canvas id="chart-vacc-top-prov" height="170"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEEDBACK FILE -->
+    <section id="section-feedback" class="section section-datafile">
+      <div class="section-header-wrap">
+        <div class="section-pill">📨 Feedback File</div>
+        <h2 class="section-title">ข้อมูลจากไฟล์ covid_feedback_4_dirty.xlsx</h2>
+      </div>
+
+      <div class="file-pill">📨 ไฟล์ข้อร้องเรียน (Tickets)</div>
+
+      <div class="subtabs">
+        <button class="subtab-btn active" data-target="table">📋 ดูข้อมูลตาราง</button>
+        <button class="subtab-btn" data-target="dash">📊 ข้อมูลแดชบอร์ด</button>
+      </div>
+
+      <div class="subview subview-table active">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>รหัสทิกเก็ต</th>
+                <th>จังหวัด</th>
+                <th>สถานะ</th>
+                <th>ประเภทปัญหา</th>
+                <th>วันที่แจ้งปัญหา</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-feedback"></tbody>
+          </table>
+        </div>
+        <div class="table-hint">กรองเดือนจะมีผลกับตารางนี้</div>
+      </div>
+
+      <div class="subview subview-dash">
+        <div class="card">
+          <div class="card-title-row">
+            <div class="card-title"><span class="card-title-emoji">📊</span>แดชบอร์ดไฟล์ข้อร้องเรียน (Feedback)</div>
+            <div class="card-badge">หน่วย : ทิกเก็ต</div>
+          </div>
+          <div class="mini-kpi-grid" style="margin-bottom: 12px;">
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">จำนวนข้อร้องเรียนทั้งหมด</div>
+              <div class="mini-kpi-value" id="fb-total-tickets">-</div>
+            </div>
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">ประเภทปัญหาที่ถูกแจ้งมากที่สุด</div>
+              <div class="mini-kpi-value" id="fb-top-type">-</div>
+            </div>
+            <div class="mini-kpi">
+              <div class="mini-kpi-label">สถานะงานโดยรวม</div>
+              <div class="mini-kpi-value" id="fb-status-mix">-</div>
+            </div>
+          </div>
+          <canvas id="chart-feedback-types" height="170"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- PLATFORM DETAIL -->
+    <section id="section-platform" class="section">
+      <div class="section-header-wrap">
+        <div class="section-pill">🏥 Platform Design</div>
+        <h2 class="section-title">รายละเอียดแพลตฟอร์ม</h2>
+      </div>
+
+      <div class="card">
+        <div class="card-title-row">
+          <div class="card-title"><span class="card-title-emoji">🧬</span>โครงสร้างข้อมูลหลักของแพลตฟอร์ม</div>
+          <div class="card-badge">เชื่อมจาก 4 ไฟล์ Excel</div>
+        </div>
+        <div class="text-block">
+          <ul>
+            <li><strong>Cases</strong> ใช้คอลัมน์: ไอดีบันทึก, จังหวัด, ผู้ติดเชื้อรายใหม่, จำนวนคนที่ถูกตรวจ, จำนวนผู้เสียชีวิต, วันที่, หมายเหตุ</li>
+            <li><strong>Hospitals</strong> ใช้คอลัมน์: รหัสผู้ป่วย, วันที่, เวลา, จำนวนเตียง, เหตุการณ์, จังหวัด</li>
+            <li><strong>Vaccinations</strong> ใช้คอลัมน์: รหัสวัคซีน, Custom, กลุ่มช่วงอายุ, จำนวนโดสที่ได้รับ, เปอร์เซ็นต์ความครอบคลุม, ชนิดวัคซีน, จังหวัด</li>
+            <li><strong>Feedback</strong> ใช้ชีต Tickets: รหัสทิกเก็ต, วันที่แจ้งปัญหา, สถานะ, ประเภทปัญหา, จังหวัด</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- DASHBOARD INFO -->
+    <section id="section-dashboard-info" class="section">
+      <div class="section-header-wrap">
+        <div class="section-pill">🧩 Dashboard Logic</div>
+        <h2 class="section-title">ข้อมูลแดชบอร์ด & การออกแบบตัวชี้วัด</h2>
+      </div>
+
+      <div class="grid grid-2">
+        <div class="card">
+          <div class="card-title-row">
+            <div class="card-title"><span class="card-title-emoji">📂</span>ตัวอย่างข้อมูลที่ใช้ในแดชบอร์ด</div>
+            <div class="card-badge">จาก 4 แหล่งข้อมูล</div>
+          </div>
+          <div class="text-block">
+            <ul>
+              <li>ผู้ติดเชื้อรวม/รายวัน/รายจังหวัด จาก Cases</li>
+              <li>จำนวนคนที่ถูกตรวจ จาก Cases</li>
+              <li>จำนวนโดสวัคซีนตามจังหวัด/ช่วงอายุ จาก Vaccinations</li>
+              <li>ข้อร้องเรียนแยกตามประเภท จาก Feedback (Tickets)</li>
+              <li>เหตุการณ์ในโรงพยาบาล จาก Hospitals</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title-row">
+            <div class="card-title"><span class="card-title-emoji">⚙️</span>ขั้นตอนเตรียมข้อมูลก่อนทำแดชบอร์ด</div>
+            <div class="card-badge">Data Preparation</div>
+          </div>
+          <div class="text-block">
+            <ol>
+              <li>อัปโหลดไฟล์ Excel ทั้ง 4 ชุด</li>
+              <li>ระบบอ่านชีตที่มีข้อมูลจริงอัตโนมัติ</li>
+              <li>แปลงวันที่ไทย/พ.ศ. เพื่อใช้กรองเดือน</li>
+              <li>ดึงตัวเลขจากข้อความ เช่น “3401 โดส”, “36 เคส”</li>
+              <li>คำนวณ KPI และจัดอันดับ Top 5</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GUIDE -->
+    <section id="section-guide" class="section">
+      <div class="section-header-wrap">
+        <div class="section-pill">📘 User Guide</div>
+        <h2 class="section-title">คู่มือการใช้งานแพลตฟอร์ม</h2>
+      </div>
+
+      <div class="card">
+        <div class="text-block">
+          <ol>
+            <li>เปิดไฟล์ HTML นี้ด้วย Chrome/Edge</li>
+            <li>กดอัปโหลดไฟล์ Excel ทั้ง 4 ไฟล์พร้อมกัน</li>
+            <li>เลือกเมนูด้านซ้ายเพื่อดูแต่ละหน้า</li>
+            <li>ถ้าต้องการดูเฉพาะเดือน ใช้ตัวกรอง “กรองเดือน” ด้านบนขวา</li>
+            <li>กด “ส่งออกไฟล์ PDF” เพื่อบันทึกหน้า Section ที่เปิดอยู่</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- TEAM -->
+    <section id="section-team" class="section">
+      <div class="section-header-wrap">
+        <div class="section-pill">👥 Project Team</div>
+        <h2 class="section-title">คณะผู้จัดทำ</h2>
+      </div>
+
+      <div class="grid grid-2">
+        <div class="card">
+          <div class="card-title-row">
+            <div class="card-title">👤 นางสาวปรินทร แซ่เง่า</div>
+          </div>
+          <div class="text-block">
+            หัวหน้าโครงการ / วิเคราะห์ระบบ / ออกแบบแดชบอร์ด
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title-row">
+            <div class="card-title">👤 นาย วุฒิพงศ์ นามรินทร์</div>
+          </div>
+          <div class="text-block">
+            จัดการข้อมูล / ทำความสะอาดข้อมูล / ตรวจสอบความถูกต้อง
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  // =========================
+  // STATE
+  // =========================
+  const state = {
+    cases: [],
+    hospitals: [],
+    vaccinations: [],
+    tickets: [],
+
+    // monthKey รูปแบบ "YYYY-MM" เช่น "2024-03"
+    currentMonth: null,
+
+    // เก็บ chart instance เพื่อ destroy ก่อนวาดใหม่
+    charts: {}
+  };
+
+  // =========================
+  // HELPERS
+  // =========================
+
+  const THAI_MONTHS = {
+    "มกราคม": 1, "กุมภาพันธ์": 2, "มีนาคม": 3, "เมษายน": 4, "พฤษภาคม": 5, "มิถุนายน": 6,
+    "กรกฎาคม": 7, "สิงหาคม": 8, "กันยายน": 9, "ตุลาคม": 10, "พฤศจิกายน": 11, "ธันวาคม": 12
+  };
+
+  function toNumberFromText(v) {
+    if (v == null) return 0;
+    const s = String(v).replace(/,/g, "").trim();
+    const m = s.match(/-?\d+(\.\d+)?/);
+    return m ? Number(m[0]) : 0;
+  }
+
+  // รองรับรูปแบบวันที่ไทย เช่น "23/พฤศจิกายน/2567" หรือ "9/มีนาคม/2567"
+  function parseThaiDate(str) {
+    if (!str) return null;
+    const s = String(str).trim();
+    // รูปแบบ dd/เดือน/พ.ศ.
+    const parts = s.split("/");
+    if (parts.length >= 3) {
+      const day = parseInt(parts[0], 10);
+      const monthStr = parts[1].trim();
+      const yearBE = parseInt(parts[2], 10);
+
+      const month = THAI_MONTHS[monthStr] || parseInt(monthStr, 10);
+      if (!day || !month || !yearBE) return null;
+
+      const yearCE = yearBE > 2400 ? yearBE - 543 : yearBE;
+      const d = new Date(yearCE, month - 1, day);
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    // fallback: ลอง Date ปกติ
+    const d2 = new Date(s);
+    return isNaN(d2.getTime()) ? null : d2;
+  }
+
+  function getMonthKey(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+    return `${y}-${m}`;
+  }
+
+  function filterByMonth(rows, dateField) {
+    if (!state.currentMonth) return rows;
+    return rows.filter(r => {
+      const d = parseThaiDate(r[dateField]);
+      if (!d) return false;
+      return getMonthKey(d) === state.currentMonth;
+    });
+  }
+
+  function groupSumByProvince(rows, provinceField, valueField) {
+    const map = new Map();
+    rows.forEach(r => {
+      const p = (r[provinceField] ?? "ไม่ระบุ").toString().trim();
+      const v = toNumberFromText(r[valueField]);
+      map.set(p, (map.get(p) || 0) + v);
+    });
+    return map;
+  }
+
+  function groupCountByField(rows, fieldName) {
+    const map = new Map();
+    rows.forEach(r => {
+      const k = (r[fieldName] ?? "ไม่ระบุ").toString().trim();
+      map.set(k, (map.get(k) || 0) + 1);
+    });
+    return map;
+  }
+
+  function sortMapDesc(map) {
+    return [...map.entries()].sort((a,b) => b[1] - a[1]);
+  }
+
+  function topNFromMap(map, n=5) {
+    const arr = sortMapDesc(map).slice(0, n);
+    return {
+      labels: arr.map(x => x[0]),
+      values: arr.map(x => Math.round(x[1]))
+    };
+  }
+
+  function destroyChart(id) {
+    if (state.charts[id]) {
+      state.charts[id].destroy();
+      delete state.charts[id];
+    }
+  }
+
+  function createBarChart(ctxId, labels, data, labelText, unit) {
+    const ctx = document.getElementById(ctxId);
+    if (!ctx) return;
+
+    destroyChart(ctxId);
+
+    state.charts[ctxId] = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          label: labelText + (unit ? ` (${unit})` : ""),
+          data,
+          borderWidth: 1,
+          borderColor: '#38bdf8',
+          backgroundColor: 'rgba(56,189,248,0.7)',
+          borderRadius: 8,
+          maxBarThickness: 48
+        }]
+      },
+      options: {
+        layout: {
+          padding: { top: 10, right: 10, bottom: 0, left: 0 }
+        },
+        plugins: {
+          legend: {
+            labels: {
+              color: '#e5e7eb',
+              font: { size: 11 }
+            }
+          },
+          tooltip: {
+            callbacks: {
+              label: (context) => {
+                const v = context.parsed.y;
+                return `${context.dataset.label}: ${v.toLocaleString()} ${unit || ""}`.trim();
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: '#e5e7eb' },
+            grid: { color: '#1f2937' }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: {
+              color: '#e5e7eb',
+              callback: (value) => unit ? `${value.toLocaleString()} ${unit}` : value.toLocaleString()
+            },
+            grid: { color: '#1f2937' }
+          }
+        }
+      }
+    });
+  }
+
+  function setText(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  }
+
+  function safeStr(v) {
+    if (v == null || v === "") return "ไม่ระบุ";
+    return String(v);
+  }
+
+  // เติม tbody จาก rows โดยกำหนด columns ตามลำดับ
+  function renderTableRows(tbodyId, rows, columns, limit=200) {
+    const tbody = document.getElementById(tbodyId);
+    if (!tbody) return;
+
+    const slice = rows.slice(0, limit);
+    tbody.innerHTML = slice.map(r => {
+      const tds = columns.map(c => `<td>${safeStr(r[c])}</td>`).join("");
+      return `<tr>${tds}</tr>`;
+    }).join("");
+
+    if (rows.length > limit) {
+      const note = document.createElement("tr");
+      note.innerHTML = `<td colspan="${columns.length}">
+        แสดง ${limit.toLocaleString()} แถวแรกจาก ${rows.length.toLocaleString()} แถว (เพื่อความลื่นไหล)
+      </td>`;
+      tbody.appendChild(note);
+    }
+  }
+
+  // =========================
+  // EXCEL LOADER
+  // =========================
+
+  function pickFirstSheetWithData(workbook) {
+    for (const name of workbook.SheetNames) {
+      const ws = workbook.Sheets[name];
+      const json = XLSX.utils.sheet_to_json(ws, { defval: "" });
+      if (json && json.length > 0) return { name, json };
+    }
+    return { name: workbook.SheetNames[0], json: [] };
+  }
+
+  async function readXlsxFile(file) {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: "array" });
+    return pickFirstSheetWithData(wb);
+  }
+
+  function detectFileType(fileName) {
+    const n = fileName.toLowerCase();
+    if (n.includes("cases")) return "cases";
+    if (n.includes("hospital")) return "hospitals";
+    if (n.includes("vaccination")) return "vaccinations";
+    if (n.includes("feedback")) return "feedback";
+    return "unknown";
+  }
+
+  async function handleExcelUpload(files) {
+    const status = document.getElementById("uploadStatus");
+    if (status) status.textContent = "กำลังอ่านไฟล์...";
+
+    const arr = [...files];
+
+    for (const f of arr) {
+      const kind = detectFileType(f.name);
+      const { json } = await readXlsxFile(f);
+
+      if (kind === "cases") {
+        state.cases = json;
+      } else if (kind === "hospitals") {
+        state.hospitals = json;
+      } else if (kind === "vaccinations") {
+        state.vaccinations = json;
+      } else if (kind === "feedback") {
+        const cols = json[0] ? Object.keys(json[0]) : [];
+        const looksLikeTickets =
+          cols.includes("รหัสทิกเก็ต") ||
+          cols.includes("วันที่แจ้งปัญหา") ||
+          cols.includes("ประเภทปัญหา");
+
+        if (looksLikeTickets) {
+          state.tickets = json;
+        } else {
+          const buf2 = await f.arrayBuffer();
+          const wb2 = XLSX.read(buf2, { type: "array" });
+          let ticketsFound = [];
+          for (const name of wb2.SheetNames) {
+            const ws = wb2.Sheets[name];
+            const j = XLSX.utils.sheet_to_json(ws, { defval: "" });
+            if (j[0] && (j[0]["รหัสทิกเก็ต"] || j[0]["วันที่แจ้งปัญหา"])) {
+              ticketsFound = j;
+              break;
+            }
+          }
+          state.tickets = ticketsFound.length ? ticketsFound : json;
+        }
+      }
+    }
+
+    if (status) status.textContent = "อ่านไฟล์สำเร็จ ✅";
+    renderAll();
+  }
+
+  // =========================
+  // RENDER LOGIC
+  // =========================
+
+  function computeCasesMetrics() {
+    const rows = filterByMonth(state.cases, "วันที่");
+    const totalCases = rows.reduce((s,r) => s + toNumberFromText(r["ผู้ติดเชื้อรายใหม่"]), 0);
+    const totalTested = rows.reduce((s,r) => s + toNumberFromText(r["จำนวนคนที่ถูกตรวจ"]), 0);
+    const totalDeaths = rows.reduce((s,r) => s + toNumberFromText(r["จำนวนผู้เสียชีวิต"]), 0);
+
+    const mapCasesByProv = groupSumByProvince(rows, "จังหวัด", "ผู้ติดเชื้อรายใหม่");
+    const mapTestsByProv = groupSumByProvince(rows, "จังหวัด", "จำนวนคนที่ถูกตรวจ");
+
+    const topCases = topNFromMap(mapCasesByProv, 5);
+    const topTests = topNFromMap(mapTestsByProv, 5);
+
+    return { rows, totalCases, totalTested, totalDeaths, mapCasesByProv, mapTestsByProv, topCases, topTests };
+  }
+
+  function computeVaccMetrics() {
+    const rows = filterByMonth(state.vaccinations, "Custom");
+    const totalDoses = rows.reduce((s,r) => s + toNumberFromText(r["จำนวนโดสที่ได้รับ"]), 0);
+    const mapDosesByProv = groupSumByProvince(rows, "จังหวัด", "จำนวนโดสที่ได้รับ");
+    const mapAge = groupCountByField(rows, "กลุ่มช่วงอายุ");
+    const topVacc = topNFromMap(mapDosesByProv, 5);
+    const topAgeArr = sortMapDesc(mapAge)[0];
+
+    return {
+      rows, totalDoses, mapDosesByProv, topVacc,
+      topProvince: topVacc.labels[0] ? `${topVacc.labels[0]} (${topVacc.values[0].toLocaleString()} โดส)` : "-",
+      topAge: topAgeArr ? `${topAgeArr[0]} (${topAgeArr[1].toLocaleString()} รายการ)` : "-"
+    };
+  }
+
+  function computeTicketMetrics() {
+    const rows = filterByMonth(state.tickets, "วันที่แจ้งปัญหา");
+    const totalTickets = rows.length;
+    const mapType = groupCountByField(rows, "ประเภทปัญหา");
+    const mapProvince = groupCountByField(rows, "จังหวัด");
+    const mapStatus = groupCountByField(rows, "สถานะ");
+    const topTypes = topNFromMap(mapType, 5);
+    const topTypeArr = sortMapDesc(mapType)[0];
+
+    const statusMix = sortMapDesc(mapStatus)
+      .slice(0, 3)
+      .map(x => `${x[0]} ${x[1]}`)
+      .join(" · ");
+
+    return {
+      rows, totalTickets, mapType, mapProvince, mapStatus,
+      topTypes,
+      topTypeText: topTypeArr ? `${topTypeArr[0]} (${topTypeArr[1].toLocaleString()} ทิกเก็ต)` : "-",
+      statusMix: statusMix || "-"
+    };
+  }
+
+  function computeHospMetrics() {
+    const rows = filterByMonth(state.hospitals, "วันที่");
+    const totalEvents = rows.length;
+    const mapProv = groupCountByField(rows, "จังหวัด");
+    const mapEvent = groupCountByField(rows, "เหตุการณ์");
+
+    const topProvArr = sortMapDesc(mapProv)[0];
+    const topEventArr = sortMapDesc(mapEvent)[0];
+
+    const topEventLabels = topNFromMap(mapEvent, 6);
+
+    return {
+      rows, totalEvents,
+      topProvinceText: topProvArr ? `${topProvArr[0]} (${topProvArr[1]} ครั้ง)` : "-",
+      topEventText: topEventArr ? `${topEventArr[0]} (${topEventArr[1]} ครั้ง)` : "-",
+      topEventLabels
+    };
+  }
+
+  function renderOverview() {
+    const c = computeCasesMetrics();
+    const v = computeVaccMetrics();
+    const t = computeTicketMetrics();
+
+    setText("kpi-total-cases", c.totalCases.toLocaleString());
+    setText("kpi-total-tested", c.totalTested.toLocaleString());
+    setText("kpi-total-doses", v.totalDoses.toLocaleString());
+    setText("kpi-total-tickets", t.totalTickets.toLocaleString());
+
+    createBarChart("chart-overview-top-cases", c.topCases.labels, c.topCases.values, "จำนวนผู้ติดเชื้อสะสม", "ราย");
+    createBarChart("chart-overview-top-vacc", v.topVacc.labels, v.topVacc.values, "จำนวนโดสวัคซีนสะสม", "โดส");
+  }
+
+  function renderChartsPage() {
+    const c = computeCasesMetrics();
+    const v = computeVaccMetrics();
+    const t = computeTicketMetrics();
+
+    createBarChart("chart-top-cases", c.topCases.labels, c.topCases.values, "จำนวนผู้ติดเชื้อสะสม", "ราย");
+    createBarChart("chart-top-tested", c.topTests.labels, c.topTests.values, "จำนวนคนที่ถูกตรวจหาเชื้อ", "คน");
+    createBarChart("chart-top-vacc", v.topVacc.labels, v.topVacc.values, "จำนวนโดสวัคซีนสะสม", "โดส");
+    createBarChart("chart-top-feedback-types", t.topTypes.labels, t.topTypes.values, "จำนวนข้อร้องเรียนตามประเภทปัญหา", "ทิกเก็ต");
+
+    const insightList = document.getElementById("insight-list");
+    if (insightList) {
+      insightList.innerHTML = "";
+
+      const topCaseLabel = c.topCases.labels[0];
+      const topCaseVal = c.topCases.values[0];
+      const topTestLabel = c.topTests.labels[0];
+      const topTestVal = c.topTests.values[0];
+      const topVaccLabel = v.topVacc.labels[0];
+      const topVaccVal = v.topVacc.values[0];
+      const topTypeLabel = t.topTypes.labels[0];
+      const topTypeVal = t.topTypes.values[0];
+
+      const items = [
+        topCaseLabel ? `จังหวัดที่มีผู้ติดเชื้อสะสมมากที่สุด: ${topCaseLabel} (${topCaseVal.toLocaleString()} ราย)` : "ยังไม่พบข้อมูลผู้ติดเชื้อ",
+        topTestLabel ? `จังหวัดที่มีการตรวจสะสมสูงสุด: ${topTestLabel} (${topTestVal.toLocaleString()} คน)` : "ยังไม่พบข้อมูลการตรวจ",
+        topVaccLabel ? `จังหวัดที่ได้รับวัคซีนมากที่สุด: ${topVaccLabel} (${topVaccVal.toLocaleString()} โดส)` : "ยังไม่พบข้อมูลวัคซีน",
+        topTypeLabel ? `ประเภทปัญหาที่ถูกแจ้งบ่อย: ${topTypeLabel} (${topTypeVal.toLocaleString()} ทิกเก็ต)` : "ยังไม่พบข้อมูลข้อร้องเรียน"
+      ];
+
+      items.forEach(txt => {
+        const li = document.createElement("li");
+        li.textContent = txt;
+        insightList.appendChild(li);
+      });
+    }
+  }
+
+  function renderSummaryTable() {
+    const c = computeCasesMetrics();
+    const v = computeVaccMetrics();
+    const t = computeTicketMetrics();
+
+    const provinces = new Set([
+      ...c.mapCasesByProv.keys(),
+      ...v.mapDosesByProv.keys(),
+      ...t.mapProvince.keys()
+    ]);
+
+    const notesByProv = new Map();
+    c.rows.forEach(r => {
+      const p = safeStr(r["จังหวัด"]);
+      const note = safeStr(r["หมายเหตุ2"] || r["หมายเหตุ"]);
+      if (note && note !== "ไม่ระบุ") {
+        const arr = notesByProv.get(p) || [];
+        arr.push(note);
+        notesByProv.set(p, arr);
+      }
+    });
+
+    const summaryArr = [...provinces].map(p => {
+      const casesVal = Math.round(c.mapCasesByProv.get(p) || 0);
+      const testVal = Math.round(c.mapTestsByProv.get(p) || 0);
+      const vaccVal = Math.round(v.mapDosesByProv.get(p) || 0);
+      const ticketVal = Math.round(t.mapProvince.get(p) || 0);
+      const notesArr = notesByProv.get(p) || [];
+      const noteText = notesArr.length ? notesArr[0] : "ไม่ระบุ";
+
+      return { จังหวัด: p, casesVal, testVal, vaccVal, ticketVal, noteText };
+    });
+
+    summaryArr.sort((a,b) => b.casesVal - a.casesVal);
+
+    const tbody = document.getElementById("tbody-summary");
+    if (tbody) {
+      tbody.innerHTML = summaryArr.slice(0, 50).map(r => `
+        <tr>
+          <td>${r.จังหวัด}</td>
+          <td>${r.casesVal.toLocaleString()}</td>
+          <td>${r.testVal.toLocaleString()}</td>
+          <td>${r.vaccVal.toLocaleString()}</td>
+          <td>${r.ticketVal.toLocaleString()}</td>
+          <td>${r.noteText}</td>
+        </tr>
+      `).join("");
+    }
+
+    const topCase = summaryArr[0];
+    const topTest = [...summaryArr].sort((a,b)=> b.testVal-a.testVal)[0];
+    const topVacc = [...summaryArr].sort((a,b)=> b.vaccVal-a.vaccVal)[0];
+
+    setText("mini-top-case", topCase ? `${topCase.จังหวัด} (${topCase.casesVal.toLocaleString()} ราย)` : "-");
+    setText("mini-top-test", topTest ? `${topTest.จังหวัด} (${topTest.testVal.toLocaleString()} คน)` : "-");
+    setText("mini-top-vacc", topVacc ? `${topVacc.จังหวัด} (${topVacc.vaccVal.toLocaleString()} โดส)` : "-");
+  }
+
+  function renderCasesSection() {
+    const c = computeCasesMetrics();
+
+    renderTableRows(
+      "tbody-cases",
+      c.rows,
+      ["ไอดีบันทึก","จังหวัด","ผู้ติดเชื้อรายใหม่","จำนวนคนที่ถูกตรวจ","จำนวนผู้เสียชีวิต","หมายเหตุ2","วันที่"],
+      200
+    );
+
+    setText("cases-total-cases", `${c.totalCases.toLocaleString()} ราย`);
+    setText("cases-total-tested", `${c.totalTested.toLocaleString()} คน`);
+    setText("cases-total-deaths", `${c.totalDeaths.toLocaleString()} ราย`);
+
+    createBarChart("chart-cases-top-prov", c.topCases.labels, c.topCases.values, "ผู้ติดเชื้อสะสมสูงสุดในไฟล์ Cases", "ราย");
+  }
+
+  function renderHospitalsSection() {
+    const h = computeHospMetrics();
+
+    renderTableRows(
+      "tbody-hospitals",
+      h.rows,
+      ["รหัสผู้ป่วย","จังหวัด","วันที่","เวลา","จำนวนเตียง","เหตุการณ์"],
+      200
+    );
+
+    setText("hosp-total-events", `${h.totalEvents.toLocaleString()} ครั้ง`);
+    setText("hosp-top-province", h.topProvinceText);
+    setText("hosp-top-event", h.topEventText);
+
+    createBarChart("chart-hosp-events", h.topEventLabels.labels, h.topEventLabels.values, "จำนวนเหตุการณ์ในโรงพยาบาล", "ครั้ง");
+  }
+
+  function renderVaccinationsSection() {
+    const v = computeVaccMetrics();
+
+    renderTableRows(
+      "tbody-vaccinations",
+      v.rows,
+      ["รหัสวัคซีน","จังหวัด","Custom","กลุ่มช่วงอายุ","จำนวนโดสที่ได้รับ","เปอร์เซ็นต์ความครอบคลุมการฉีดวัคซีน","ชนิดวัคซีน"],
+      200
+    );
+
+    setText("vacc-total-doses", `${v.totalDoses.toLocaleString()} โดส`);
+    setText("vacc-top-province", v.topProvince);
+    setText("vacc-top-age", v.topAge);
+
+    createBarChart("chart-vacc-top-prov", v.topVacc.labels, v.topVacc.values, "โดสวัคซีนสูงสุดในไฟล์ Vaccinations", "โดส");
+  }
+
+  function renderFeedbackSection() {
+    const t = computeTicketMetrics();
+
+    renderTableRows(
+      "tbody-feedback",
+      t.rows,
+      ["รหัสทิกเก็ต","จังหวัด","สถานะ","ประเภทปัญหา","วันที่แจ้งปัญหา"],
+      200
+    );
+
+    setText("fb-total-tickets", `${t.totalTickets.toLocaleString()} ทิกเก็ต`);
+    setText("fb-top-type", t.topTypeText);
+    setText("fb-status-mix", t.statusMix);
+
+    createBarChart("chart-feedback-types", t.topTypes.labels, t.topTypes.values, "จำนวนข้อร้องเรียนตามประเภทปัญหา", "ทิกเก็ต");
+  }
+
+  function renderAll() {
+    renderOverview();
+    renderChartsPage();
+    renderSummaryTable();
+    renderCasesSection();
+    renderHospitalsSection();
+    renderVaccinationsSection();
+    renderFeedbackSection();
+  }
+
+  // =========================
+  // NAV + SUBTABS
+  // =========================
+  const navButtons = document.querySelectorAll('.nav-btn');
+  const sections = {
+    overview: document.getElementById('section-overview'),
+    table: document.getElementById('section-table'),
+    charts: document.getElementById('section-charts'),
+    cases: document.getElementById('section-cases'),
+    hospitals: document.getElementById('section-hospitals'),
+    vaccinations: document.getElementById('section-vaccinations'),
+    feedback: document.getElementById('section-feedback'),
+    platform: document.getElementById('section-platform'),
+    'dashboard-info': document.getElementById('section-dashboard-info'),
+    guide: document.getElementById('section-guide'),
+    team: document.getElementById('section-team'),
+  };
+
+  navButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.target;
+      navButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      Object.values(sections).forEach(sec => sec.classList.remove('active'));
+      sections[target].classList.add('active');
+    });
+  });
+
+  function initSubtabs() {
+    document.querySelectorAll('.section-datafile').forEach(section => {
+      const buttons = section.querySelectorAll('.subtab-btn');
+      const tableView = section.querySelector('.subview-table');
+      const dashView = section.querySelector('.subview-dash');
+
+      buttons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          buttons.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+
+          const target = btn.dataset.target;
+          if (target === 'table') {
+            tableView.classList.add('active');
+            dashView.classList.remove('active');
+          } else {
+            dashView.classList.add('active');
+            tableView.classList.remove('active');
+          }
+        });
+      });
+    });
+  }
+
+  // =========================
+  // PDF
+  // =========================
+  function exportPDF() {
+    window.print();
+  }
+
+  // =========================
+  // MONTH FILTER EVENTS
+  // =========================
+  const monthPicker = document.getElementById("monthPicker");
+  const clearMonthBtn = document.getElementById("clearMonthBtn");
+
+  if (monthPicker) {
+    monthPicker.addEventListener("change", () => {
+      const val = monthPicker.value; // YYYY-MM
+      state.currentMonth = val || null;
+      renderAll();
+    });
+  }
+  if (clearMonthBtn) {
+    clearMonthBtn.addEventListener("click", () => {
+      state.currentMonth = null;
+      if (monthPicker) monthPicker.value = "";
+      renderAll();
+    });
+  }
+
+  // =========================
+  // FILE INPUT EVENT
+  // =========================
+  const excelInput = document.getElementById("excelInput");
+  if (excelInput) {
+    excelInput.addEventListener("change", async (e) => {
+      const files = e.target.files;
+      if (!files || !files.length) return;
+      await handleExcelUpload(files);
+    });
+  }
+
+  // =========================
+  // INIT
+  // =========================
+  document.addEventListener('DOMContentLoaded', () => {
+    initSubtabs();
+
+    setText("kpi-total-cases", "-");
+    setText("kpi-total-tested", "-");
+    setText("kpi-total-doses", "-");
+    setText("kpi-total-tickets", "-");
+
+    createBarChart("chart-overview-top-cases", [], [], "จำนวนผู้ติดเชื้อสะสม", "ราย");
+    createBarChart("chart-overview-top-vacc", [], [], "จำนวนโดสวัคซีนสะสม", "โดส");
+    createBarChart("chart-top-cases", [], [], "จำนวนผู้ติดเชื้อสะสม", "ราย");
+    createBarChart("chart-top-tested", [], [], "จำนวนคนที่ถูกตรวจหาเชื้อ", "คน");
+    createBarChart("chart-top-vacc", [], [], "จำนวนโดสวัคซีนสะสม", "โดส");
+    createBarChart("chart-top-feedback-types", [], [], "จำนวนข้อร้องเรียนตามประเภทปัญหา", "ทิกเก็ต");
+    createBarChart("chart-cases-top-prov", [], [], "ผู้ติดเชื้อสะสมสูงสุดในไฟล์ Cases", "ราย");
+    createBarChart("chart-hosp-events", [], [], "จำนวนเหตุการณ์ในโรงพยาบาล", "ครั้ง");
+    createBarChart("chart-vacc-top-prov", [], [], "โดสวัคซีนสูงสุดในไฟล์ Vaccinations", "โดส");
+    createBarChart("chart-feedback-types", [], [], "จำนวนข้อร้องเรียนตามประเภทปัญหา", "ทิกเก็ต");
+  });
+</script>
+</body>
+</html>
